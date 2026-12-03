@@ -1,0 +1,16 @@
+name: Report CLI terminal smoke
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  cli-terminal-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.96.0 --profile minimal
+      - run: cargo +1.96.0 build --locked --manifest-path cli/Cargo.toml
+      - run: python3 .github/coverage/cli_terminal_smoke.py cli/target/debug/kata-hello-world-cli
