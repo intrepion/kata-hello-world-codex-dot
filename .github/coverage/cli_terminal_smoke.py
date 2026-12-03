@@ -2,6 +2,7 @@
 import errno
 import fcntl
 import os
+import re
 import select
 import signal
 import struct
@@ -41,10 +42,15 @@ def smoke(executable, quit_key):
             raise AssertionError("Unexpectedly large terminal output")
 
     try:
+        plain = lambda: re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output)
         deadline = time.monotonic() + 5
-        while b"Hello, World!" not in output and time.monotonic() < deadline:
+        while b"Hello, World!" not in plain() and time.monotonic() < deadline:
             read_chunk(0.1)
-        assert b"Hello, World!" in output, "Greeting was not drawn"
+            exited, result = os.waitpid(child, os.WNOHANG)
+            if exited:
+                status = result
+                break
+        assert b"Hello, World!" in plain(), f"Greeting was not drawn; PTY tail: {bytes(output[-384:])!r}"
         assert b"\x1b[?1049h" in output, "The alternate screen was not entered"
         assert not termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO), "Input did not enter raw mode"
         os.write(fd, b"x")
