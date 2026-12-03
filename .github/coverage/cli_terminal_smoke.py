@@ -42,15 +42,28 @@ def smoke(executable, quit_key):
             raise AssertionError("Unexpectedly large terminal output")
 
     try:
-        plain = lambda: re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output)
+        def first_row():
+            cells = bytearray(b" " * 60)
+            row, col = 0, 0
+            for token in re.split(rb"(\x1b\[[0-?]*[ -/]*[@-~])", output):
+                position = re.fullmatch(rb"\x1b\[(\d*);(\d*)[Hf]", token)
+                if position:
+                    row, col = (max(0,int(n or b"1") - 1) for n in position.groups())
+                elif not token.startswith(b"\x1b"):
+                    for ch in token:
+                        if ch >= 32:
+                            if row == 0 and col < len(cells):
+                                cells[col] = ch
+                            col += 1
+            return bytes(cells)
         deadline = time.monotonic() + 5
-        while b"Hello, World!" not in plain() and time.monotonic() < deadline:
+        while b"Hello, World!" not in first_row() and time.monotonic() < deadline:
             read_chunk(0.1)
             exited, result = os.waitpid(child, os.WNOHANG)
             if exited:
                 status = result
                 break
-        assert b"Hello, World!" in plain(), f"Greeting was not drawn; PTY tail: {bytes(output[-384:])!r}"
+        assert b"Hello, World!" in first_row(), f"Greeting was not drawn; PTY tail: {bytes(output[-384:])!r}"
         assert b"\x1b[?1049h" in output, "The alternate screen was not entered"
         assert not termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO), "Input did not enter raw mode"
         os.write(fd, b"x")
