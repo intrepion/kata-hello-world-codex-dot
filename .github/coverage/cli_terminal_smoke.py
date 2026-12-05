@@ -42,10 +42,10 @@ def smoke(executable, quit_key):
             raise AssertionError("Unexpectedly large terminal output")
 
     try:
-        def first_row():
+        def first_row(contents=None):
             cells = bytearray(b" " * 60)
             row, col = 0, 0
-            for token in re.split(rb"(\x1b\[[0-?]*[ -/]*[@-~])", output):
+            for token in re.split(rb"(\x1b\[[0-?]*[ -/]*[@-~])", output if contents is None else contents):
                 position = re.fullmatch(rb"\x1b\[(\d*);(\d*)[Hf]", token)
                 if position:
                     row, col = (max(0,int(n or b"1") - 1) for n in position.groups())
@@ -66,12 +66,21 @@ def smoke(executable, quit_key):
         assert b"Hello, World!" in first_row(), f"Greeting was not drawn; PTY tail: {bytes(output[-384:])!r}"
         assert b"\x1b[?1049h" in output, "The alternate screen was not entered"
         assert not termios.tcgetattr(slave)[3] & (termios.ICANON | termios.ECHO), "Input did not enter raw mode"
-        os.write(fd, b"x")
-        time.sleep(0.15)
-        exited, result = os.waitpid(child, os.WNOHANG)
-        if exited:
-            status = result
-        assert not exited, "An unrelated key quit the app"
+        # A real PTY resize emits a non-key event and requests another draw.
+        resize_start = len(output)
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 13, 62, 0, 0))
+        resize_deadline = time.monotonic() + 3
+        while b"Hello, World!" not in first_row(output[resize_start:]) and time.monotonic() < resize_deadline:
+            read_chunk(0.1)
+        assert b"Hello, World!" in first_row(output[resize_start:]), "Greeting was not redrawn after resize"
+        # CSI-u supplies q release and repeat events, not q presses.
+        for data in (b"x", b"\x1b[113;1:3u", b"\x1b[113;1:2u"):
+            os.write(fd, data)
+            time.sleep(0.15)
+            exited, result = os.waitpid(child, os.WNOHANG)
+            if exited:
+                status = result
+            assert not exited, "A non-quit key, release, or repeat closed the app"
         os.write(fd, quit_key)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
@@ -98,4 +107,4 @@ if __name__ == "__main__":
     path = os.path.abspath(sys.argv[1])
     smoke(path, b"q")
     smoke(path, b"\x1b")
-    print("CLI displayed its greeting, ignored x, restored the screen and input settings, and quit on q and Escape.")
+    print("CLI redrew after a real PTY resize, ignored unrelated input plus q release/repeat, and restored the terminal after q and Escape.")

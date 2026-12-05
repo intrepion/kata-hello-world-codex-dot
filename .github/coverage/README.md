@@ -1,0 +1,22 @@
+# Hello World verification
+
+The existing HTTP smoke test checks the generated static Astro page and the
+terminal smoke test exercises the built CLI over a pseudo-terminal. The
+terminal test includes resize redraw, unrelated input and q release/repeat,
+both quit keys, and terminal restoration.
+
+For an opt-in CLI source report, build with a Rust nightly and its matching
+LLVM tools. Use a separate output directory for the instrumented binary:
+
+```sh
+RUSTFLAGS='-C instrument-coverage -Z coverage-options=branch' \
+  CARGO_TARGET_DIR=/path/to/isolated-target \
+  cargo +nightly build --locked --manifest-path cli/Cargo.toml
+python3 .github/coverage/cli_source_coverage.py \
+  /path/to/isolated-target/debug/kata-hello-world-cli \
+  /path/to/matching/llvm/bin
+```
+
+This report measures only authored CLI runtime source, not dependencies, test
+code, or the desktop, iOS, Android, and web targets. Static web verification
+does not imply a runtime branch percentage. No coverage threshold is enforced.
