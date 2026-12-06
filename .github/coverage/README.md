@@ -20,3 +20,18 @@ python3 .github/coverage/cli_source_coverage.py \
 This report measures only authored CLI runtime source, not dependencies, test
 code, or the desktop, iOS, Android, and web targets. Static web verification
 does not imply a runtime branch percentage. No coverage threshold is enforced.
+
+## Opt-in Android unit coverage
+
+From the repository root using a compatible installed Android SDK:
+
+```sh
+(cd android && ./gradlew -PkataAndroidCoverage=true :app:createDebugUnitTestCoverageReport --no-daemon)
+find android/app/build/reports/coverage/test/debug -name '*.xml' -type f -print
+```
+
+Pass the resulting JaCoCo XML file to
+`python3 .github/coverage/summarize-android-jacoco.py PATH_TO_XML`.
+Check the task succeeded and used the intended commit before relying on the
+summary. The launcher test is Robolectric, not an emulator or device test.
+A zero branch denominator is reported as unavailable. No gate is changed.
