@@ -21,17 +21,13 @@ jobs:
         run: '"${ANDROID_HOME:?}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
       - name: Run Robolectric and generate JaCoCo coverage
         working-directory: android
-        run: ./gradlew -PkataAndroidCoverage=true :app:createDebugUnitTestCoverageReport --no-daemon
+        run: ./gradlew -PkataAndroidCoverage=true :app:reportHelloWorldUnitCoverage --no-daemon
       - name: Report authored Android coverage
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t reports < <(find android/app/build/reports/coverage/test/debug -type f -name '*.xml' | sort)
-          if (( ${#reports[@]} != 1 )); then
-            printf 'Expected one JaCoCo XML report, got %s\n' "${#reports[@]}" >&2
-            exit 1
-          fi
-          python3 .github/coverage/summarize-android-jacoco.py "${reports[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 .github/coverage/summarize-android-jacoco.py \
+            android/app/build/reports/hello-world-coverage/android.xml | tee -a "$GITHUB_STEP_SUMMARY"
 
   ios-coverage:
     name: Report iOS simulator coverage

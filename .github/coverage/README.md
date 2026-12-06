@@ -26,11 +26,10 @@ does not imply a runtime branch percentage. No coverage threshold is enforced.
 From the repository root using a compatible installed Android SDK:
 
 ```sh
-(cd android && ./gradlew -PkataAndroidCoverage=true :app:createDebugUnitTestCoverageReport --no-daemon)
-find android/app/build/reports/coverage/test/debug -name '*.xml' -type f -print
+(cd android && ./gradlew -PkataAndroidCoverage=true :app:reportHelloWorldUnitCoverage --no-daemon)
 ```
 
-Pass the resulting JaCoCo XML file to
+Pass the resulting `android/app/build/reports/hello-world-coverage/android.xml` file to
 `python3 .github/coverage/summarize-android-jacoco.py PATH_TO_XML`.
 Check the task succeeded and used the intended commit before relying on the
 summary. The launcher test is Robolectric, not an emulator or device test.
