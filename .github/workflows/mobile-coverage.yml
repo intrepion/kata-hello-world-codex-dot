@@ -1,0 +1,72 @@
+name: Hello World mobile coverage
+on:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  android-coverage:
+    name: Report Android unit coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5.7.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Ensure required Android SDK packages are available
+        run: '"${ANDROID_HOME:?}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
+      - name: Run Robolectric and generate JaCoCo coverage
+        working-directory: android
+        run: ./gradlew -PkataAndroidCoverage=true :app:createDebugUnitTestCoverageReport --no-daemon
+      - name: Report authored Android coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t reports < <(find android/app/build/reports/coverage/test/debug -type f -name '*.xml' | sort)
+          if (( ${#reports[@]} != 1 )); then
+            printf 'Expected one JaCoCo XML report, got %s\n' "${#reports[@]}" >&2
+            exit 1
+          fi
+          python3 .github/coverage/summarize-android-jacoco.py "${reports[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ios-coverage:
+    name: Report iOS simulator coverage
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the iOS greeting test in a simulator
+        working-directory: ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | jq -er '
+            .devices | to_entries
+            | map(select(.key | contains("SimRuntime.iOS-")))
+            | sort_by(.key | split("iOS-")[1] | split("-") | map(tonumber)) | reverse
+            | map(.value[] | select(.isAvailable and (.name | startswith("iPhone"))))
+            | first | .udid')
+          xcodebuild -project HelloWorld.xcodeproj -scheme HelloWorld \
+            -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+            -enableCodeCoverage YES -resultBundlePath MobileCoverage.xcresult \
+            -derivedDataPath MobileCoverageBuild CODE_SIGNING_ALLOWED=NO test
+      - name: Report authored iOS line coverage
+        working-directory: ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun xccov view --report --json MobileCoverage.xcresult |
+            jq -e '
+              [.targets[].files[] | select(.path | endswith("/HelloWorld/HelloWorldApp.swift"))]
+              | unique_by([.path,.coveredLines,.executableLines])
+              | if length == 1 and .[0].executableLines > 0
+                then .[0] | {source: "HelloWorld/HelloWorldApp.swift",
+                  coveredLines, executableLines, lineCoverage, branchCoverage: null}
+                else error("Expected one measured app source file") end
+            ' | tee -a "$GITHUB_STEP_SUMMARY"
