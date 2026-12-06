@@ -31,6 +31,8 @@ for row in line_rows:
     line_misses += not ci
     branch_hits += cb
     branch_misses += mb
+if line_hits == 0:
+    raise SystemExit("No authored activity lines were hit; check that the JaCoCo agent recorded the Robolectric app class.")
 out = {"scope": [source.as_posix()]}
 expected = {"LINE": (line_misses, line_hits), "BRANCH": (branch_misses, branch_hits)}
 for kind in ("LINE", "BRANCH"):

@@ -68,9 +68,10 @@ Deployment and store publication configuration are outside this scaffold.
 GitHub Actions builds the Astro site, runs Rust CLI formatting and its rendering
 unit test, compiles the GPUI desktop app on macOS, compiles iOS without signing,
 and builds/lints the Android debug APK. Its Robolectric unit test launches the
-production Activity and checks the greeting, alignment, and text size. Standard
-CI does not report a coverage percentage. The desktop and iOS jobs are compile
-checks; no CI job runs an interactive UI, simulator, or device test.
+production Activity and checks the greeting, alignment, and text size. The
+standard build workflow does not report a coverage percentage. Its desktop and
+iOS jobs are compile checks. The separate mobile coverage workflow runs the
+Android unit report and the iOS greeting test on a hosted simulator.
 No workflow deploys or publishes an application. SDK installation does not
 blanket-accept licenses; it relies on the hosted runner's existing license records.
 
