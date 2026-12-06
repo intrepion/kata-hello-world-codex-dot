@@ -10,6 +10,11 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    // Opt in only for a local report; ordinary builds and CI retain existing settings.
+    buildTypes.named("debug") {
+        enableUnitTestCoverage = providers.gradleProperty("kataAndroidCoverage").orNull == "true"
+    }
+
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
