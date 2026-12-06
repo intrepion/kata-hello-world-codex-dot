@@ -40,20 +40,24 @@ if (collectAndroidCoverage) {
     extensions.configure<JacocoPluginExtension> {
         toolVersion = "0.8.14"
     }
-    val debugTest = tasks.named<Test>("testDebugUnitTest")
-    debugTest.configure {
-        extensions.configure<JacocoTaskExtension> {
-            // Robolectric can load app code without a source location.
-            isIncludeNoLocationClasses = true
-            includes = listOf("com.intrepion.katahelloworld.MainActivity*")
+    val executionFile = layout.buildDirectory.file("jacoco/hello-world-debug.exec")
+    tasks.withType<Test>().configureEach {
+        if (name == "testDebugUnitTest") {
+            extensions.configure<JacocoTaskExtension> {
+                // Robolectric can load app code without a source location.
+                isIncludeNoLocationClasses = true
+                includes = listOf("com.intrepion.katahelloworld.MainActivity*")
+                setDestinationFile(executionFile.get().asFile)
+            }
         }
     }
     tasks.register<JacocoReport>("reportHelloWorldUnitCoverage") {
-        dependsOn(debugTest)
-        executionData(debugTest.get())
+        // AGP registers variant tasks after project evaluation.
+        dependsOn("testDebugUnitTest")
+        executionData(executionFile.get().asFile)
         sourceDirectories.from("src/main/java")
-        classDirectories.from(tasks.named("compileDebugKotlin").map { kotlin ->
-            kotlin.outputs.files.asFileTree.matching {
+        classDirectories.from(providers.provider {
+            tasks.named("compileDebugKotlin").get().outputs.files.asFileTree.matching {
                 include("**/MainActivity*.class")
             }
         })
