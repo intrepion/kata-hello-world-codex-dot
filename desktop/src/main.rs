@@ -21,3 +21,6 @@ fn main() {
             .expect("Failed to open Hello World window");
     });
 }
+
+#[cfg(test)]
+mod tests;

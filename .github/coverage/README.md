@@ -23,7 +23,15 @@ does not imply a runtime branch percentage. No coverage threshold is enforced.
 
 The report-only pull request workflows run the HTTP smoke and CLI terminal
 smoke. The CLI workflow also reports authored-source coverage without changing
-the regular checks. Desktop GPUI is compile-checked but not measured here.
+the regular checks.
+
+## Desktop GPUI view test
+
+Run `cargo test --locked --manifest-path desktop/Cargo.toml`. The test uses
+GPUI's test window to exercise rendering, resizing, and closing the real view
+without opening a native window. It does not verify OS window creation, GPU
+presentation, or visible text pixels. The test dependency is enabled only for
+testing. The macOS PR build also runs this test as a report-only step.
 
 ## Opt-in Android unit coverage
 
