@@ -14,3 +14,17 @@ jobs:
       - run: rustup toolchain install 1.96.0 --profile minimal
       - run: cargo +1.96.0 build --locked --manifest-path cli/Cargo.toml
       - run: python3 .github/coverage/cli_terminal_smoke.py cli/target/debug/kata-hello-world-cli
+      - name: Build the instrumented CLI and report authored lines and branches
+        continue-on-error: true
+        env:
+          COVERAGE_TOOLCHAIN: nightly-2026-12-14
+        shell: bash
+        run: |
+          rustup toolchain install "$COVERAGE_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/hello-world-cli-coverage"
+          RUSTFLAGS='-C instrument-coverage -Z coverage-options=branch' \
+            cargo +"$COVERAGE_TOOLCHAIN" build --locked --manifest-path cli/Cargo.toml
+          sysroot="$(rustc +"$COVERAGE_TOOLCHAIN" --print sysroot)"
+          host="$(rustc +"$COVERAGE_TOOLCHAIN" -vV | sed -n 's/^host: //p')"
+          python3 .github/coverage/cli_source_coverage.py \
+            "$CARGO_TARGET_DIR/debug/kata-hello-world-cli" "$sysroot/lib/rustlib/$host/bin"

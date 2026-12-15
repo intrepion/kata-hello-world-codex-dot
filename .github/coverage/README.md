@@ -21,9 +21,9 @@ This report measures only authored CLI runtime source, not dependencies, test
 code, or the desktop, iOS, Android, and web targets. Static web verification
 does not imply a runtime branch percentage. No coverage threshold is enforced.
 
-The report-only pull request workflow runs the HTTP smoke and CLI authored-source
-report without changing the regular checks. Desktop GPUI is compile-checked but
-not measured by this workflow.
+The report-only pull request workflows run the HTTP smoke and CLI terminal
+smoke. The CLI workflow also reports authored-source coverage without changing
+the regular checks. Desktop GPUI is compile-checked but not measured here.
 
 ## Opt-in Android unit coverage
 
